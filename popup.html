@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Transcript Extractor</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup">
+    <header class="header">
+      <h1 class="title">YouTube Transcript Extractor</h1>
+      <p id="status" class="status loading" aria-live="polite">Loading...</p>
+    </header>
+
+    <section class="section">
+      <label class="label" for="prompt">Prompt</label>
+      <textarea
+        id="prompt"
+        class="textarea textarea-prompt"
+        spellcheck="false"
+      ></textarea>
+    </section>
+
+    <section class="section section-transcript">
+      <label class="label" for="transcript">Transcript</label>
+      <textarea
+        id="transcript"
+        class="textarea textarea-transcript"
+        readonly
+        spellcheck="false"
+      ></textarea>
+    </section>
+
+    <div class="actions">
+      <button id="copyButton" class="button button-secondary" type="button" disabled>Copy Transcript</button>
+      <button id="openButton" class="button button-primary" type="button" disabled>Open in ChatGPT</button>
+    </div>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
