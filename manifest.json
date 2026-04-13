@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Transcript Extractor",
+  "name": "YT Transcript → ChatGPT (No API)",
   "version": "1.0.0",
-  "description": "Extract YouTube transcripts from available captions and prepare them for ChatGPT.",
+  "description": "Extract YouTube transcripts from available captions and prepare them for ChatGPT without any API.",
   "action": {
-    "default_title": "YouTube Transcript Extractor",
+    "default_title": "YT Transcript → ChatGPT (No API)",
     "default_popup": "popup.html"
   },
   "permissions": [

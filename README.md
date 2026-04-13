@@ -1,6 +1,6 @@
-# YouTube Transcript Extractor
+# YT Transcript → ChatGPT (No API)
 
-A minimal Chrome Extension that extracts the available YouTube transcript directly from YouTube caption data and prepares it for ChatGPT.
+A minimal Chrome Extension that extracts the available YouTube transcript directly from YouTube caption data and prepares it for ChatGPT without using any API.
 
 ## Features
 
