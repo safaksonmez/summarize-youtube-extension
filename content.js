@@ -121,38 +121,175 @@ async function fetchTranscript(baseUrl) {
   captionsUrl.searchParams.set("fmt", "srv3");
 
   const response = await fetch(captionsUrl.toString(), {
-    credentials: "include"
+    credentials: "omit"
   });
 
   if (!response.ok) {
     throw new Error("Caption request failed.");
   }
 
-  const xmlText = await response.text();
-  return parseTranscriptXml(xmlText);
+  const responseText = await response.text();
+  return parseTranscriptResponse(responseText);
 }
 
-function parseTranscriptXml(xmlText) {
+function parseTranscriptResponse(responseText) {
+  const trimmedResponse = responseText.trim();
+
+  if (!trimmedResponse) {
+    return "";
+  }
+
+  const jsonTranscript = tryParseJsonTranscript(trimmedResponse);
+
+  if (jsonTranscript) {
+    return jsonTranscript;
+  }
+
+  const xmlTranscript = tryParseXmlTranscript(trimmedResponse);
+
+  if (xmlTranscript) {
+    return xmlTranscript;
+  }
+
+  const webVttTranscript = tryParseWebVttTranscript(trimmedResponse);
+
+  if (webVttTranscript) {
+    return webVttTranscript;
+  }
+
+  const fallbackTranscript = tryParseMarkupTranscript(trimmedResponse);
+
+  if (fallbackTranscript) {
+    return fallbackTranscript;
+  }
+
+  throw new Error("Caption response could not be parsed.");
+}
+
+function tryParseXmlTranscript(xmlText) {
   const xmlDocument = new DOMParser().parseFromString(xmlText, "text/xml");
 
   if (xmlDocument.querySelector("parsererror")) {
-    throw new Error("Caption XML could not be parsed.");
+    return "";
   }
 
+  const decoder = document.createElement("textarea");
+  const transcriptLines = extractTranscriptSegments(xmlDocument, decoder);
+
+  return transcriptLines.join("\n");
+}
+
+function extractTranscriptSegments(xmlDocument, decoder) {
   const textNodes = Array.from(xmlDocument.getElementsByTagName("text"));
 
-  if (!textNodes.length) {
+  if (textNodes.length) {
+    return textNodes
+      .map((textNode) => normalizeTranscriptSegment(decodeEntities(decoder, textNode.textContent || "")))
+      .filter(Boolean);
+  }
+
+  const paragraphNodes = Array.from(xmlDocument.getElementsByTagName("p"));
+  const transcriptLines = [];
+
+  for (const paragraphNode of paragraphNodes) {
+    const segment = normalizeTranscriptSegment(decodeEntities(decoder, paragraphNode.textContent || ""));
+
+    if (segment) {
+      transcriptLines.push(segment);
+    }
+  }
+
+  return transcriptLines;
+}
+
+function tryParseJsonTranscript(responseText) {
+  if (!responseText.startsWith("{")) {
+    return "";
+  }
+
+  try {
+    const parsedResponse = JSON.parse(responseText);
+
+    if (!Array.isArray(parsedResponse.events)) {
+      return "";
+    }
+
+    const transcriptLines = [];
+    const decoder = document.createElement("textarea");
+
+    for (const event of parsedResponse.events) {
+      if (!Array.isArray(event.segs)) {
+        continue;
+      }
+
+      const rawSegment = event.segs
+        .map((segment) => (typeof segment.utf8 === "string" ? segment.utf8 : ""))
+        .join("");
+      const normalizedSegment = normalizeTranscriptSegment(decodeEntities(decoder, rawSegment));
+
+      if (normalizedSegment) {
+        transcriptLines.push(normalizedSegment);
+      }
+    }
+
+    return transcriptLines.join("\n");
+  } catch (error) {
+    return "";
+  }
+}
+
+function tryParseWebVttTranscript(responseText) {
+  if (!responseText.startsWith("WEBVTT")) {
     return "";
   }
 
   const decoder = document.createElement("textarea");
   const transcriptLines = [];
+  const lines = responseText.split(/\r?\n/);
 
-  for (const textNode of textNodes) {
-    const segment = normalizeTranscriptSegment(decodeEntities(decoder, textNode.textContent || ""));
+  for (const line of lines) {
+    const trimmedLine = line.trim();
 
-    if (segment) {
-      transcriptLines.push(segment);
+    if (!trimmedLine) {
+      continue;
+    }
+
+    if (
+      trimmedLine === "WEBVTT" ||
+      /^\d+$/.test(trimmedLine) ||
+      trimmedLine.includes("-->")
+    ) {
+      continue;
+    }
+
+    const normalizedLine = normalizeTranscriptSegment(decodeEntities(decoder, trimmedLine));
+
+    if (normalizedLine) {
+      transcriptLines.push(normalizedLine);
+    }
+  }
+
+  return transcriptLines.join("\n");
+}
+
+function tryParseMarkupTranscript(responseText) {
+  const decoder = document.createElement("textarea");
+  const transcriptLines = [];
+  const matches = responseText.match(/<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/gi);
+
+  if (!matches) {
+    return "";
+  }
+
+  for (const match of matches) {
+    const rawSegment = match
+      .replace(/^<(?:text|p)\b[^>]*>/i, "")
+      .replace(/<\/(?:text|p)>$/i, "")
+      .replace(/<[^>]+>/g, "");
+    const normalizedSegment = normalizeTranscriptSegment(decodeEntities(decoder, rawSegment));
+
+    if (normalizedSegment) {
+      transcriptLines.push(normalizedSegment);
     }
   }
 
